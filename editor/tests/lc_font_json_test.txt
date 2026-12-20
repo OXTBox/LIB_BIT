@@ -1,0 +1,21 @@
+-- fo-02: File > Export Font As JSON writes a BitFontMaker2 file (py_font_json_test.py reads it back). Run in a COPY of editor/:
+-- python3 -I tests/py_font_json_test.py
+local tDir, tS, tName
+put "//wsl$/Ubuntu/home/igame3d/projects/LIB_BIT/editor" into tDir
+start using stack (tDir & "/livecode/build_editor.livecodescript")
+Build.Editor tDir
+put "BitEditor" into tS
+send "Ed.Init" to stack tS
+put "menu line there: " & ("Export Font As JSON..." is among the lines of the text of button "File" of stack tS) & return after tLog
+repeat for each item tName in "Aquarius,Base_001,24_Seniors_Sigils"
+   send "Ed.LoadFont " & quote & tName & quote to stack tS
+   send "Ed.ExportFont " & quote & tDir & "/out_" & tName & quote to stack tS
+   put tName & ": " & (there is a file (tDir & "/out_" & tName & ".json")) & return after tLog
+end repeat
+-- a glyph changed on the board goes out without Save Font
+send "Ed.LoadFont " & quote & "Aquarius" & quote to stack tS
+send "Ed.SelectCode 67" to stack tS
+send "Ed.SetBit 1,1" to stack tS
+send "Ed.ExportFont " & quote & tDir & "/out_changed.json" & quote to stack tS
+put "changed: " & (there is a file (tDir & "/out_changed.json")) & return after tLog
+return tLog

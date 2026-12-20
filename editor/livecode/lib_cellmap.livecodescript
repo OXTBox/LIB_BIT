@@ -29,6 +29,7 @@ script "lib_cellmap"
 ## Level: CellMap.Levels, StandAt, Walk, LevelSegments (the same numbers as cellmap.py, tested).
 ## Tag table (data/tags_default.txt): CellMap.TagsFromText -> [code][char|name|colour|solid|height|group|effect]
 ## Font (fonts/*.font.txt): CellMap.FontFromText -> [code] = 16 row numbers; CellMap.Glyph -> 0/1 rows
+## CellMap.FontToJSON: the font as a BitFontMaker2 file (the owner's BitFontMaker stack's export)
 ######################################################################################
 
 constant kB36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -484,6 +485,28 @@ function CellMap.FontToText pFont
    end repeat
    return tOut
 end CellMap.FontToText
+
+-- the font as BitFontMaker2 writes it: {"65":[16 row numbers], ... "name":"...", and the page's own settings}. From the owner's
+-- BitFontMaker stack (BitFontMaker2.FontData.Export and its bitfontmakerstump). Paste it into the page's Import / Export box;
+-- python/cellmap.py fonts reads it back
+function CellMap.FontToJSON pFont
+   local tOut, tCodes, tCode, tName
+   put the keys of pFont into tCodes
+   filter tCodes without "meta"
+   sort lines of tCodes numeric
+   repeat for each line tCode in tCodes
+      if pFont[tCode] is empty then next repeat
+      put quote & tCode & quote & ":[" & pFont[tCode] & "]," after tOut
+   end repeat
+   put pFont["meta"]["name"] into tName
+   replace "\" with "\\" in tName
+   replace quote with "\" & quote in tName
+   put quote & "name" & quote & ":" & quote & tName & quote after tOut
+   repeat for each item tCode in "copy=,letterspace=64,basefont_size=512,basefont_left=62,basefont_top=0,basefont=Arial,basefont2="
+      put comma & quote & char 1 to offset("=", tCode) - 1 of tCode & quote & ":" & quote & char offset("=", tCode) + 1 to -1 of tCode & quote after tOut
+   end repeat
+   return "{" & tOut & "}"
+end CellMap.FontToJSON
 
 -------------------------------------------------------------------- auto walls, the 1-bit picture
 

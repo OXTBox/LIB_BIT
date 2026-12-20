@@ -127,6 +127,7 @@ It opens `maps/amazing_couple.cellmap`.
 - **Middle:** the selected code's 16 x 16 glyph: click or drag to flip bits; the quick functions
   under it (flip, rotate, invert, shift) work on the whole glyph. The panel shows the tag and its
   **effect** (what the cell does). File > Save Font keeps glyph changes.
+  **File > Export Font As JSON...** writes a BitFontMaker2 file: paste its text into that web page to get a `.ttf`.
 - **Top left:** the glyph palette: all 256 glyphs of the map's font in one 1-bit picture; click one.
 - **Right, 1bit tab:** the whole map as ONE 1-bit picture made of its glyphs, light on dark. A
   **ghost** of the selected glyph follows the mouse, snapped to the cell it would paint:

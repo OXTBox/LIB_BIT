@@ -186,6 +186,18 @@ on Ed.SaveFont
    Ed.Status "saved font" && Ed.ShortName(sFontPath)
 end Ed.SaveFont
 
+-- a BitFontMaker2 file; the font on the board goes out as it is now, saved or not
+on Ed.ExportFont pPath
+   if pPath is empty then exit Ed.ExportFont
+   if not (pPath ends with ".json") then put ".json" after pPath
+   put textEncode(CellMap.FontToJSON(sFont), "UTF-8") into URL ("binfile:" & pPath)
+   if the result is not empty then
+      Ed.Status "could not write" && Ed.ShortName(pPath) & ":" && the result
+   else
+      Ed.Status "wrote" && Ed.ShortName(pPath) && "(for BitFontMaker2)"
+   end if
+end Ed.ExportFont
+
 function Ed.ShortName pPath
    set the itemDel to "/"
    return item -1 of pPath
@@ -3187,6 +3199,10 @@ on Ed.FileMenu pItem
          break
       case "Save Font"
          Ed.SaveFont
+         break
+      case "Export Font As JSON..."
+         ask file "Export the font for BitFontMaker2 as" with (specialFolderPath("documents") & "/" & sFont["meta"]["name"] & ".json")
+         Ed.ExportFont it
          break
       case "Open Pack..."
          answer file "Open a map pack (.cellpack)" with (sDir & "/maps") with type "Map pack|cellpack|"
