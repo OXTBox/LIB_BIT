@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as tmp:
         new = json.load(open(os.path.join(root, "out_" + name + ".json"), encoding="utf-8"))
         want = {k: v for k, v in old.items() if k.isdigit() and int(k) < 256}       # .font.txt keeps 0 to 255
         ck(name + ": every glyph the same", {k: v for k, v in new.items() if k.isdigit()} == want)
-        ck(name + ": the same settings", set(new) - set(want) == {k for k in old if not k.lstrip("-").isdigit()})
+        ck(name + ": the same settings", {k: v for k, v in new.items() if not k.isdigit()} == {k: v for k, v in old.items() if not k.lstrip("-").isdigit()})
     a = json.load(open(os.path.join(root, "out_Aquarius.json"))); b = json.load(open(os.path.join(root, "out_changed.json")))
     ck("a glyph changed on the board goes out, only that one", [k for k in a if a[k] != b[k]] == ["67"] and a["67"][0] ^ b["67"][0] == 1)
     cm = os.path.join(root, "python", "cellmap.py")

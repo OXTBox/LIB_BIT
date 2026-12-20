@@ -195,6 +195,9 @@ def json_to_font(src, dst):
     d = json.load(open(src, encoding='utf-8'))
     lines = ['# 1-bit font for cellmap: code <tab> 16 rows (BitFontMaker2: column 1 = 1, column 2 = 2 ...)',
              'name\t%s' % d.get('name', os.path.basename(src)), 'size\t16']
+    # its own settings, where they are not the page's usual ones (CellMap.FontToJSON writes them back)
+    usual = dict(copy='', letterspace='64', basefont_size='512', basefont_left='62', basefont_top='0', basefont='Arial', basefont2='')
+    lines += ['%s\t%s' % (k, ' '.join(str(d[k]).split())) for k in usual if k in d and str(d[k]) not in (usual[k], '')]
     for k in sorted((k for k in d if k.lstrip('-').isdigit() and int(k) >= 0), key=int):
         if int(k) < 256 and isinstance(d[k], list):
             lines.append('%s\t%s' % (k, ','.join(str(int(v)) for v in d[k])))

@@ -477,6 +477,10 @@ function CellMap.FontToText pFont
    local tOut, tCodes, tCode
    put "# 1-bit font for cellmap: code <tab> 16 rows (BitFontMaker2: column 1 = 1, column 2 = 2 ...)" & return into tOut
    put "name" & tab & pFont["meta"]["name"] & return & "size" & tab & pFont["meta"]["size"] & return after tOut
+   -- the BitFontMaker2 settings a font brought along (its credit, its letter spacing ...)
+   repeat for each item tCode in "copy,letterspace,basefont_size,basefont_left,basefont_top,basefont,basefont2"
+      if pFont["meta"][tCode] is not empty then put tCode & tab & pFont["meta"][tCode] & return after tOut
+   end repeat
    put the keys of pFont into tCodes
    filter tCodes without "meta"
    sort lines of tCodes numeric
@@ -490,7 +494,7 @@ end CellMap.FontToText
 -- BitFontMaker stack (BitFontMaker2.FontData.Export and its bitfontmakerstump). Paste it into the page's Import / Export box;
 -- python/cellmap.py fonts reads it back
 function CellMap.FontToJSON pFont
-   local tOut, tCodes, tCode, tName
+   local tOut, tCodes, tCode, tValue, tKey
    put the keys of pFont into tCodes
    filter tCodes without "meta"
    sort lines of tCodes numeric
@@ -498,14 +502,16 @@ function CellMap.FontToJSON pFont
       if pFont[tCode] is empty then next repeat
       put quote & tCode & quote & ":[" & pFont[tCode] & "]," after tOut
    end repeat
-   put pFont["meta"]["name"] into tName
-   replace "\" with "\\" in tName
-   replace quote with "\" & quote in tName
-   put quote & "name" & quote & ":" & quote & tName & quote after tOut
-   repeat for each item tCode in "copy=,letterspace=64,basefont_size=512,basefont_left=62,basefont_top=0,basefont=Arial,basefont2="
-      put comma & quote & char 1 to offset("=", tCode) - 1 of tCode & quote & ":" & quote & char offset("=", tCode) + 1 to -1 of tCode & quote after tOut
+   -- the font's own settings, else the page's usual ones
+   repeat for each item tCode in "name=,copy=,letterspace=64,basefont_size=512,basefont_left=62,basefont_top=0,basefont=Arial,basefont2="
+      put char 1 to offset("=", tCode) - 1 of tCode into tKey
+      put pFont["meta"][tKey] into tValue
+      if tValue is empty then put char offset("=", tCode) + 1 to -1 of tCode into tValue
+      replace "\" with "\\" in tValue
+      replace quote with "\" & quote in tValue
+      put quote & tKey & quote & ":" & quote & tValue & quote & comma after tOut
    end repeat
-   return "{" & tOut & "}"
+   return "{" & char 1 to -2 of tOut & "}"
 end CellMap.FontToJSON
 
 -------------------------------------------------------------------- auto walls, the 1-bit picture
