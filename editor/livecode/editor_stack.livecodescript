@@ -82,6 +82,7 @@ on Ed.Init
       answer "BitEditor: keep this stack in LIB_BIT/editor (lib_cellmap not found next to it)."
       exit Ed.Init
    end if
+   Ed.MenuInk
    Ed.UseLib sDir & "/livecode/lib_cellmap.livecodescript"
    set the itemDel to "/"
    Ed.UseLib item 1 to -2 of sDir & "/livecode/lib_bit.livecodescript"
@@ -125,6 +126,30 @@ on Ed.Init
    Ed.SelectCode 35
    Ed.MapTab "1bit"
 end Ed.Init
+
+-- a menu's list is drawn in the button's text colour on a background that is not ours: dark in OXT-Beyond, light in
+-- LiveCode. So the strip and its words are light on dark in the first, dark on light in the second (LIB_THEME menuBar).
+on Ed.MenuInk
+   local tText, tFace, tErr, i
+   put "20,20,24" into tText
+   put "196,200,208" into tFace
+   try
+      if the version contains "Beyond" then
+         put "255,255,255" into tText
+         put "44,46,54" into tFace
+      end if
+   catch tErr
+   end try
+   if there is a graphic "Theme.MenuBar" of card 1 of me then
+      set the backgroundColor of graphic "Theme.MenuBar" of card 1 of me to tFace
+      set the foregroundColor of graphic "Theme.MenuBar" of card 1 of me to tFace
+   end if
+   repeat with i = 1 to the number of buttons of card 1 of me
+      if the style of button i of card 1 of me is not "menu" then next repeat
+      set the foregroundColor of button i of card 1 of me to tText
+      set the backgroundColor of button i of card 1 of me to tFace
+   end repeat
+end Ed.MenuInk
 
 on Ed.UseLib pPath
    if there is a file pPath then start using stack pPath
