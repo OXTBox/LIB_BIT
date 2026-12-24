@@ -1,3 +1,4 @@
+-- python3 -I OXT-BEYOND/tests/oxt_headless.py --engine both <this file>
 -- the Help menu (24 Dec 2026): every menu word has a page, no link leads nowhere, the window finds, links and goes back.
 -- Expected: every line PASS (the mouse and the look are for a real window)
 local tD, tS, tH, tFile, tMenu, tItem, tMissing, tN, i, tHow
@@ -40,6 +41,18 @@ put ck("links are links", the linkText of word 4 of line 11 of field "HelpPage" 
 put ck("the port is off", value("Ed.PortOn()", stack tS), false) & return after tLog
 put value("Ed.PortHowTo()", stack tS) into tHow
 put ck("how to connect names its own number", tHow contains ":8774" and tHow contains "ai_words.txt", true) & return after tLog
+-- every call the AI's list names is a handler of the editor
+local tLine, tName, tScript, tNone
+put the script of stack tS & return & textDecode(URL ("binfile:" & tD & "/livecode/editor_stack.livecodescript"), "UTF-8") into tScript
+repeat for each line tLine in URL ("file:" & tD & "/help/ai_words.txt")
+  if not (tLine begins with "Ed.") then next repeat
+  put word 1 of tLine into tName
+  if offset("(", tName) > 0 then put char 1 to offset("(", tName) - 1 of tName into tName
+  add 1 to i
+  if tScript contains (return & "on " & tName & return) or tScript contains (return & "on " & tName & " ") or tScript contains (return & "function " & tName & return) or tScript contains (return & "function " & tName & " ") then next repeat
+  put tName & "; " after tNone
+end repeat
+put ck("every call in the AI's list exists", tNone, empty) & return after tLog
 put ck("the map's floor as text", the number of lines of value("Ed.Layer(" & quote & "floor" & quote & ")", stack tS) >= 18, true) & return after tLog
 dispatch "Ed.OpenPack" to stack tS with tD & "/maps/two_rooms/two_rooms.cellpack"
 put ck("the pack window is shown", the visible of stack "BitEditorPack" and the mode of stack "BitEditorPack" is 4, true) & return after tLog

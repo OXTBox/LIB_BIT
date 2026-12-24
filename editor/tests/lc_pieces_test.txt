@@ -1,3 +1,4 @@
+-- python3 -I OXT-BEYOND/tests/oxt_headless.py --engine both <this file>
 -- the 3D preview is kept in pieces (Ed.Update3D, 24 Dec 2026): after any painting, undoing and redoing it must hold the
 -- very same lines as when everything is built new, and draw the same points. Expected: every line PASS
 local tS, tD, m, tTab, i, k, c, r, tClass, tA, tB, tBad, tN, tLines, tKind, tFull, tG
