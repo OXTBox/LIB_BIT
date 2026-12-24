@@ -111,6 +111,17 @@ In Python: the same names in a dict of lists. Both write the identical file (tes
 Palette / Map / Ghost strength (100% to 35%, by blendLevel; the palette starts at 55%), Ghost: Off.
 Colours later (LIB_THEME), e.g. glyphs in hot pink.
 
+## Help menu (24 Dec 2026)
+- **Help Index, What Is a Pack?, Keys and Mouse:** a floating window with an index, a Find box, pages and links. The pages are `help/topics.txt`; the window is
+  `LIB_HELP/livecode/lib_help.livecodescript`, so the folder LIB_HELP has to lie beside LIB_BIT. Every word of the menus has a page.
+- **AI port:** off until the user turns it on; then an AI on this computer can use the editor through LIB_MCP, number 8774 (LIB_PORTS). It closes with the editor.
+  The calls are in `help/ai_words.txt`; Help > Copy how to connect puts all of it on the clipboard. Not in the Python window: that can not open a port.
+- Tests: `python3 -I ../../OXT-BEYOND/tests/oxt_headless.py --engine both tests/lc_help_test.txt`; a new menu word without a page fails it.
+
+## The 3D preview is made in pieces (24 Dec 2026)
+A painted cell rebuilds only the 6 x 6 cells round it (`CellMap.LevelSegments` with a box), not the whole level; `tests/lc_pieces_test.txt` checks that the pieces
+hold the same lines as a new build. One click on wizard_pool: 160 ms before, 22 now (9.6.3).
+
 ## Fonts
 - **Aquarius** (default): the Mattel Aquarius character set at 16 x 16 (AquaDouble, from the
   owner's BitFontMaker stack). Codes 128-255 hold line pieces (corners, tees, crosses), quarter
