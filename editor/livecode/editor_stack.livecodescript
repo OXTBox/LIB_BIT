@@ -52,6 +52,7 @@ local sHTool, sHLayer, sHValue, sHBlocks, sCache, sHFrom
 local sSlopePart, sSlopeStamp, sSMode, sSDir, sSValue, sSJoin, sRampFrom, sRampId
 local sHide, sShow, sVis, sVisAt
 local sPack, sPackPath, sPackSel, sPackOpen, sPackDirty, sLastCell, sCheck
+local sTile, sTilePts, sTilePtsAt, sDirtyCells, sDirtyAll, sHeavyMs     -- the 3D preview in pieces: Ed.Update3D
 local sSegs, sSegCount, sYaw, sPitch, sDist, sRelief3D, sDrag
 local sMirrorH, sMirrorV
 local sTX, sTY, sTZ, sCamOn, sCamAt, sCamId
@@ -63,6 +64,7 @@ constant kLit = "225,225,230"
 constant kDark = "24,24,28"
 constant kMapW = 480
 constant kMapH = 430
+constant kTile = 6                            -- cells a side of a piece of the 3D preview
 -- class, colour of the 3D lines (the same as E13 Walk The Map)
 constant kColours = "floor 40,110,130|wall 127,168,255|pit 255,80,64|water 64,224,255|ceiling 144,152,168|green 80,224,112|sky 184,216,255|relief 255,255,255"
 
@@ -339,7 +341,20 @@ on Ed.FilterChanged
    else
       Ed.FillProps
    end if
+   Ed.ListShow
 end Ed.FilterChanged
+
+-- a newly filled list starts at its top: bring the chosen line back in sight, if the list has it
+on Ed.ListShow
+   local tF, n, tMax
+   put "Glyphs" into tF
+   if sLeft is "Properties" then put "Props" into tF
+   put the hilitedLine of field tF into n
+   if n is not a number or n < 1 then exit Ed.ListShow
+   put (n - 4) * the textHeight of field tF into n
+   put the formattedHeight of field tF - the height of field tF into tMax
+   set the vScroll of field tF to max(0, min(n, tMax))
+end Ed.ListShow
 
 on Ed.HiliteLists
    local n
@@ -533,7 +548,10 @@ on Ed.GlyphRefresh
       set the imageSource of char 9 of line n of field "Glyphs" to the short id of image ("g_" & sCode)
    end if
    Ed.MakeGhost
-   Ed.Changed
+   Ed.DrawMap
+   Ed.DirtyGlyph sCode
+   Ed.Update3D
+   Ed.Draw3D
    put false into sDirtyGlyph
    put false into sDirty2D
    put false into sDirty3D
@@ -784,14 +802,17 @@ on Ed.StrokeTick pId
 end Ed.StrokeTick
 
 -- show what the stroke changed. The 2D map at once; the slow ones (glyph list, ghost, 3D) when
--- the stroke ends or the brush has had 200 ms without them
+-- the stroke ends or the brush has had twice their own time without them (24 Dec 2026: the whole level was built
+-- again for one cell, and the mouse is not read meanwhile: strokes lagged and cut corners. Now Ed.Update3D)
 on Ed.StrokeShow pFinal
-   local tHeavy
-   put (pFinal or the milliseconds - sHeavyAt > 200) into tHeavy
+   local tHeavy, tT0
+   put (pFinal or the milliseconds - sHeavyAt > max(30, 2 * sHeavyMs)) into tHeavy
+   put the milliseconds into tT0
    if sDirtyGlyph then
       if tHeavy then
          Ed.GlyphRefresh
          put the milliseconds into sHeavyAt
+         put sHeavyAt - tT0 into sHeavyMs
       end if
       exit Ed.StrokeShow
    end if
@@ -801,10 +822,12 @@ on Ed.StrokeShow pFinal
       if sHover is not empty then Ed.ShowHover
    end if
    if sDirty3D and tHeavy then
-      Ed.Build3D
+      put the milliseconds into tT0
+      Ed.Update3D
       Ed.Draw3D
       put false into sDirty3D
       put the milliseconds into sHeavyAt
+      put sHeavyAt - tT0 into sHeavyMs
    end if
 end Ed.StrokeShow
 
@@ -889,6 +912,7 @@ on Ed.SetCell pWhich, pC, pR, pValue
    put true into sDirtyMap
    put true into sDirty2D
    put true into sDirty3D
+   put true into sDirtyCells[pC & comma & pR]
 end Ed.SetCell
 
 -- after a whole-map command: one undo step holding the map as it was (pOld) and as it is
@@ -898,6 +922,7 @@ on Ed.MapSnap pName, pOld
    put true into sDirtyMap
    put true into sDirty2D
    put true into sDirty3D
+   put true into sDirtyAll
    Ed.StrokeEnd
 end Ed.MapSnap
 
@@ -906,6 +931,7 @@ private command edApply pN, pWhich
    local tGrid, tLine, tWas
    switch sHist[pN]["kind"]
       case "cell"
+         put true into sDirtyCells[sHist[pN]["a"] & comma & sHist[pN]["b"]]
          if sHist[pN]["what"] is "slope" then
             CellMap.SetSlope sMap, sHist[pN]["a"], sHist[pN]["b"], sHist[pN][pWhich]
             return "map"
@@ -980,17 +1006,24 @@ on Ed.AfterHistory pSeen
       if word 1 of tKey is "font" then
          put true into tFont
          Ed.GlyphImage word 2 of tKey
+         Ed.DirtyGlyph word 2 of tKey
       end if
       if tKey is "map" or tKey is "whole" then put true into sDirtyMap
-      if tKey is "whole" then put empty into sHover
+      if tKey is "whole" then
+         put empty into sHover
+         put true into sDirtyAll
+      end if
    end repeat
    if tFont then
       put true into sDirtyFont
       put empty into sCache
       Ed.FillGlyphs
+      Ed.ListShow
       Ed.DrawGlyph
    end if
-   Ed.Changed
+   Ed.DrawMap
+   Ed.Update3D
+   Ed.Draw3D
    Ed.MakeGhost
    Ed.MenuMarks
    if sHover is not empty then Ed.ShowHover
@@ -1849,6 +1882,7 @@ on Ed.SetSlope pC, pR, pRises
    put true into sDirtyMap
    put true into sDirty2D
    put true into sDirty3D
+   put true into sDirtyCells[pC & comma & pR]
 end Ed.SetSlope
 
 -------------------------------------------------------------------- the ghost: the glyph about to be painted
@@ -2559,28 +2593,98 @@ end Ed.ResetCamera
 
 -- the level's lines (CellMap.LevelSegments, the same as Vibecode3D gets), in engine units
 on Ed.Build3D
-   local tSegs, tSeg, tE, tFontUsed, tW
+   local tC, tR, tW
    if sMap["floor"] is not an array then exit Ed.Build3D
-   put empty into sSegs
-   if sRelief3D or sMap["meta"]["extrude"] is "glyph" then put sFont into tFontUsed
-   -- the map's style: lean = only the outline you can see, straight runs joined, uprights at corners,
-   -- the seams of roofs and blocks cut (LIB_BIT/livecode/lib_lean.livecodescript; saved as meta "style")
+   put empty into sTile
+   put empty into sTilePts
    if sMap["meta"]["style"] is "lean" then
-      put Lean.MapSegments(sMap, sTags, tFontUsed, Lean.Style(sMap["meta"]["lean"])) into tSegs   -- meta lean: "water=off"
+      Ed.BuildTile "all"                     -- its lines join over the whole map: one piece
    else
-      put CellMap.LevelSegments(sMap, sTags, tFontUsed) into tSegs
+      repeat with tR = 0 to (sMap["meta"]["rows"] - 1) div kTile
+         repeat with tC = 0 to (sMap["meta"]["cols"] - 1) div kTile
+            Ed.BuildTile tC & comma & tR
+         end repeat
+      end repeat
    end if
-   put empty into sVis
-   put the number of lines of tSegs into sSegCount
-   repeat for each line tSeg in tSegs
-      put CellMap.SegToEngine(sMap, tSeg) into tE
-      put item 1 to 6 of tE & return after sSegs[item 7 of tE]
-   end repeat
+   Ed.JoinTiles
    if sDist is not a number then
       put max(sMap["meta"]["cols"], sMap["meta"]["rows"]) * sMap["meta"]["cell"] into tW
       put tW * 1.25 into sDist
    end if
 end Ed.Build3D
+
+-- after a change: only the pieces the changed cells (sDirtyCells, by Ed.SetCell) can reach, with their neighbours'
+-- shared edges and corners; everything when something else changed (sDirtyAll) or in lean style
+on Ed.Update3D
+   local tCell, tTiles, tT, c, r
+   if sDirtyAll is true or sTile is not an array or sTile["all"] is an array or sMap["meta"]["style"] is "lean" or sDirtyCells is not an array then
+      Ed.Build3D
+      exit Ed.Update3D
+   end if
+   repeat for each key tCell in sDirtyCells
+      repeat with r = max(1, item 2 of tCell - 1) to min(sMap["meta"]["rows"], item 2 of tCell + 1)
+         repeat with c = max(1, item 1 of tCell - 1) to min(sMap["meta"]["cols"], item 1 of tCell + 1)
+            put true into tTiles[((c - 1) div kTile) & comma & ((r - 1) div kTile)]
+         end repeat
+      end repeat
+   end repeat
+   repeat for each key tT in tTiles
+      Ed.BuildTile tT
+   end repeat
+   Ed.JoinTiles
+end Ed.Update3D
+
+-- every cell that wears glyph pCode: its relief or shape changed
+on Ed.DirtyGlyph pCode
+   local c, r
+   repeat with r = 1 to sMap["meta"]["rows"]
+      repeat with c = 1 to sMap["meta"]["cols"]
+         if sMap["design"][r][c] is pCode then put true into sDirtyCells[c & comma & r]
+      end repeat
+   end repeat
+   if sDirtyCells is not an array then put true into sDirtyCells["1,1"]      -- nobody wears it: next to nothing to do
+end Ed.DirtyGlyph
+
+-- the lines of one piece ("column,row" of the piece, from 0; or "all"), in engine units, by class
+on Ed.BuildTile pTile
+   local tSegs, tSeg, tE, tFontUsed, c, r
+   if sRelief3D or sMap["meta"]["extrude"] is "glyph" then put sFont into tFontUsed
+   -- the map's style: lean = only the outline you can see, straight runs joined, uprights at corners,
+   -- the seams of roofs and blocks cut (LIB_BIT/livecode/lib_lean.livecodescript; saved as meta "style")
+   if pTile is "all" then
+      put Lean.MapSegments(sMap, sTags, tFontUsed, Lean.Style(sMap["meta"]["lean"])) into tSegs   -- meta lean: "water=off"
+   else
+      put item 1 of pTile * kTile into c
+      put item 2 of pTile * kTile into r
+      put CellMap.LevelSegments(sMap, sTags, tFontUsed, (c + 1) & comma & (r + 1) & comma & (c + kTile) & comma & (r + kTile)) into tSegs
+   end if
+   put empty into sTile[pTile]
+   put the number of lines of tSegs into sTile[pTile]["_count"]
+   repeat for each line tSeg in tSegs
+      put CellMap.SegToEngine(sMap, tSeg) into tE
+      put item 1 to 6 of tE & return after sTile[pTile][item 7 of tE]
+   end repeat
+   put empty into sTilePts[pTile]
+end Ed.BuildTile
+
+-- sSegs[class] = the lines of every piece; nothing is waiting to be built any more
+on Ed.JoinTiles
+   local tT, tClass
+   put empty into sSegs
+   put 0 into sSegCount
+   repeat for each key tT in sTile
+      repeat for each key tClass in sTile[tT]
+         if tClass is "_count" then
+            add sTile[tT]["_count"] to sSegCount
+         else
+            put sTile[tT][tClass] after sSegs[tClass]
+         end if
+      end repeat
+   end repeat
+   put empty into sVis
+   put empty into sDirtyCells
+   put false into sDirtyAll
+end Ed.JoinTiles
 
 -- engine point -> "x,y" in the viewport (empty behind the eye). Up is +y in map space.
 private function edProject pX, pY, pZ, pCY, pSY, pCP, pSP, pMidX, pMidY, pF
@@ -2597,54 +2701,78 @@ private function edProject pX, pY, pZ, pCY, pSY, pCP, pSP, pMidX, pMidY, pF
    return round(pMidX + x1 * pF / d) & comma & round(pMidY - yc * pF / d)
 end edProject
 
+-- lines "x1,y1,z1,x2,y2,z2" (engine units) to the points of a graphic: edProject written out, for speed
+private function edPoints pLines, pMidX, pMidY, pF
+   local tSeg, tOut, tCY, tSY, tCP, tSP, x, y, z, z1, d, tA
+   put cos(sYaw) into tCY
+   put sin(sYaw) into tSY
+   put cos(sPitch) into tCP
+   put sin(sPitch) into tSP
+   repeat for each line tSeg in pLines
+      put item 1 of tSeg - sTX into x
+      put item 2 of tSeg - sTY into y
+      put item 3 of tSeg - sTZ into z
+      put z * tCY - x * tSY into z1
+      put sDist - y * tSP - z1 * tCP into d
+      if d < 20 then next repeat              -- behind the eye
+      put round(pMidX + (x * tCY + z * tSY) * pF / d) & comma & round(pMidY - (y * tCP - z1 * tSP) * pF / d) into tA
+      put item 4 of tSeg - sTX into x
+      put item 5 of tSeg - sTY into y
+      put item 6 of tSeg - sTZ into z
+      put z * tCY - x * tSY into z1
+      put sDist - y * tSP - z1 * tCP into d
+      if d < 20 then next repeat
+      put tA & return & round(pMidX + (x * tCY + z * tSY) * pF / d) & comma & round(pMidY - (y * tCP - z1 * tSP) * pF / d) & return & return after tOut
+   end repeat
+   return tOut
+end edPoints
+
 on Ed.Draw3D
-   local tPair, tClass, tPts, tSeg, tA, tB, tCY, tSY, tCP, tSP, tMidX, tMidY, tF, tRect, tClasses, tLines, tHid
+   local tPair, tClass, tPts, tT, tRect, tClasses, tHid, tCount, tKey, tMidX, tMidY, tF
    if there is not a group "View3D" then exit Ed.Draw3D
    put the rect of graphic "ViewBack" into tRect
    put (item 1 of tRect + item 3 of tRect) div 2 into tMidX
    put (item 2 of tRect + item 4 of tRect) div 2 + 30 into tMidY
    put (item 3 of tRect - item 1 of tRect) * 0.95 into tF
-   put cos(sYaw) into tCY
-   put sin(sYaw) into tSY
-   put cos(sPitch) into tCP
-   put sin(sPitch) into tSP
+   put sYaw & comma & sPitch & comma & sDist & comma & sTX & comma & sTY & comma & sTZ into tKey
    put kColours into tClasses
    replace "|" with return in tClasses
    lock screen
    if sHide is "lines" and sCamOn is not true then
-      if sVis is not an array or sVisAt is not (sYaw & comma & sPitch & comma & sDist & comma & sTX & comma & sTY & comma & sTZ) then
+      if sVis is not an array or sVisAt is not tKey then
          Ed.HideLines
-         put sYaw & comma & sPitch & comma & sDist & comma & sTX & comma & sTY & comma & sTZ into sVisAt
+         put tKey into sVisAt
       end if
+   end if
+   if tKey is not sTilePtsAt then
+      put empty into sTilePts                -- the camera moved: every piece is worked out again
+      put tKey into sTilePtsAt
    end if
    repeat for each line tPair in tClasses
       put word 1 of tPair into tClass
       put empty into tPts
-      if not Ed.Shown(tClass) then
-         set the points of graphic ("v_" & tClass) to empty
-         next repeat
+      if Ed.Shown(tClass) then
+         if sHide is "lines" and sCamOn is not true then
+            put edPoints(sVis[tClass], tMidX, tMidY, tF) into tPts
+         else
+            repeat for each key tT in sTile
+               if sTile[tT][tClass] is empty then next repeat
+               if sTilePts[tT][tClass] is empty then put edPoints(sTile[tT][tClass], tMidX, tMidY, tF) into sTilePts[tT][tClass]
+               put sTilePts[tT][tClass] after tPts
+            end repeat
+         end if
       end if
-      if sHide is "lines" and sCamOn is not true then
-         put sVis[tClass] into tLines
-      else
-         put sSegs[tClass] into tLines
-      end if
-      repeat for each line tSeg in tLines
-         put edProject(item 1 of tSeg, item 2 of tSeg, item 3 of tSeg, tCY, tSY, tCP, tSP, tMidX, tMidY, tF) into tA
-         if tA is empty then next repeat
-         put edProject(item 4 of tSeg, item 5 of tSeg, item 6 of tSeg, tCY, tSY, tCP, tSP, tMidX, tMidY, tF) into tB
-         if tB is empty then next repeat
-         put tA & return & tB & return & return after tPts
-      end repeat
       set the points of graphic ("v_" & tClass) to tPts
    end repeat
    unlock screen
    Ed.Draw3DCursor
    if sHide is "lines" then put ", hidden lines hidden" into tHid
+   put sSegCount into tCount
+   if sTile["all"] is not an array then put "about" && sSegCount into tCount     -- a run over two pieces counts twice
    if sMap["meta"]["extrude"] is "glyph" then
-      put "3D  " & sSegCount & tHid && "lines, glyph shapes (Mesh menu)   LEFT: paint   RIGHT held: drag turns, WASD RF move   wheel: zoom" into field "ViewTitle"
+      put "3D  " & tCount & tHid && "lines, glyph shapes (Mesh menu)   LEFT: paint   RIGHT held: drag turns, WASD RF move   wheel: zoom" into field "ViewTitle"
    else
-      put "3D  " & sSegCount & tHid && "lines, whole cells (Mesh menu)   LEFT: paint   RIGHT held: drag turns, WASD RF move   wheel: zoom" into field "ViewTitle"
+      put "3D  " & tCount & tHid && "lines, whole cells (Mesh menu)   LEFT: paint   RIGHT held: drag turns, WASD RF move   wheel: zoom" into field "ViewTitle"
    end if
 end Ed.Draw3D
 
@@ -3408,10 +3536,18 @@ end Ed.Contrast
 
 -------------------------------------------------------------------- tests
 
+-- how many lines the level has in a game (the preview's own pieces cut some in two)
+function Ed.LineCount
+   local tFontUsed
+   if sTile["all"] is an array or sMap["floor"] is not an array then return sSegCount
+   if sRelief3D or sMap["meta"]["extrude"] is "glyph" then put sFont into tFontUsed
+   return the number of lines of CellMap.LevelSegments(sMap, sTags, tFontUsed)
+end Ed.LineCount
+
 -- the state in one line
 function Ed.State
    return Ed.ShortName(sMapPath) & "|" & sMap["meta"]["cols"] & "x" & sMap["meta"]["rows"] & "|left " & sLeft & "|glyph " & sCode & "|prop " & sTag & \
-         "|map " & sTab & "|h " & sHTool & "," & sHLayer & "," & sHValue & "," & sHBlocks & "|px " & sPx & "|3d " & sSegCount & " lines|" & sDirtyMap & "," & sDirtyFont & "|hist " & Ed.HistCount() & "|" & Ed.What()
+         "|map " & sTab & "|h " & sHTool & "," & sHLayer & "," & sHValue & "," & sHBlocks & "|px " & sPx & "|3d " & Ed.LineCount() & " lines|" & sDirtyMap & "," & sDirtyFont & "|hist " & Ed.HistCount() & "|" & Ed.What()
 end Ed.State
 
 -- the colours really drawn in one cell of the 2D map, most first: "r,g,b xN; ..."

@@ -1508,19 +1508,36 @@ end cmSideH
 -- cell from the map's north-west corner (x east, z south), y in hu (up). Classes: floor, wall,
 -- pit, water, ceiling, green, sky, relief. Rules: CELLMAP_V2.md section 6. Runs along a row or
 -- column are merged. pFont empty: no relief. CellMap.SegToEngine scales one for an engine.
-function CellMap.LevelSegments pMap, pTags, pFont
+-- pBox "col1,row1,col2,row2" (empty: the whole map): only those cells, for an editor that redraws what changed.
+-- The boxes of a map together draw the same picture; runs end at their borders.
+function CellMap.LevelSegments pMap, pTags, pFont, pBox
    local tRows, tCols, tSlab, tRelief, tFlat, tUps, tCol, r, c, tC, tN, tGround, tRB, tRT, tSB, tST
    local tSide, dr, dc, tWater, tBase, tClass, f, tEdge, y, i, j, tAround, tCells, tCell, k, tLo, tHi
    local tShape, tX, tZ, tK4, tSideH, tNextH, tFace, tX1, tZ1, tX2, tZ2, tHiK
    local tAnyLive, tAnyRed, tAnyGreen, tRoofLo, tRoofHi, tRoofThick, tSBs, tDistinct, tKey, tRuns, tRun, a, b, tOut, tParts, tNC, tNR, tG
+   local tC1, tR1, tC2, tR2, tI2, tJ2, tCA, tCB, tRB2
    put pMap["meta"]["rows"] into tRows
    put pMap["meta"]["cols"] into tCols
    put CellMap.Opt(pMap, "slab") into tSlab
    put CellMap.Opt(pMap, "relief") into tRelief
-   put 1 into r
-   repeat while r <= tRows
-      put 1 into c
-      repeat while c <= tCols
+   put 1 into tC1
+   put 1 into tR1
+   put tCols into tC2
+   put tRows into tR2
+   if pBox is not empty then
+      put max(1, item 1 of pBox) into tC1
+      put max(1, item 2 of pBox) into tR1
+      put min(tCols, item 3 of pBox) into tC2
+      put min(tRows, item 4 of pBox) into tR2
+   end if
+   -- the cells of the box and the ring around them (their neighbours)
+   put max(1, tC1 - 1) into tCA
+   put min(tCols, tC2 + 1) into tCB
+   put min(tRows, tR2 + 1) into tRB2
+   put max(1, tR1 - 1) into r
+   repeat while r <= tRB2
+      put tCA into c
+      repeat while c <= tCB
          put CellMap.Column(pMap, c, r) into tCol[r][c]
          if CellMap.Shaped(pMap, pFont, c, r) then
             -- extrude glyph: the cell itself is flat floor; its glyph is drawn as a prism below
@@ -1531,10 +1548,10 @@ function CellMap.LevelSegments pMap, pTags, pFont
       end repeat
       add 1 to r
    end repeat
-   put 1 into r
-   repeat while r <= tRows
-      put 1 into c
-      repeat while c <= tCols
+   put tR1 into r
+   repeat while r <= tR2
+      put tC1 into c
+      repeat while c <= tC2
          put tCol[r][c] into tC
          if tC is empty then
             add 1 to c
@@ -1654,10 +1671,15 @@ function CellMap.LevelSegments pMap, pTags, pFont
       add 1 to r
    end repeat
    -- uprights: one a corner (corner i,j is the north-west corner of cell i+1,j+1)
-   put 0 into j
-   repeat while j <= tRows
-      put 0 into i
-      repeat while i <= tCols
+   -- (each belongs to that cell's box; the map's last ones to the last box)
+   put tC2 - 1 into tI2
+   if tC2 is tCols then put tCols into tI2
+   put tR2 - 1 into tJ2
+   if tR2 is tRows then put tRows into tJ2
+   put tR1 - 1 into j
+   repeat while j <= tJ2
+      put tC1 - 1 into i
+      repeat while i <= tI2
          put false into tAnyLive
          put false into tAnyRed
          put false into tAnyGreen

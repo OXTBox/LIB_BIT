@@ -1,0 +1,58 @@
+-- the 3D preview is kept in pieces (Ed.Update3D, 24 Dec 2026): after any painting, undoing and redoing it must hold the
+-- very same lines as when everything is built new, and draw the same points. Expected: every line PASS
+local tS, tD, m, tTab, i, k, c, r, tClass, tA, tB, tBad, tN, tLines, tKind, tFull, tG
+put "/home/igame3d/projects/LIB_BIT/editor" into tD
+put "BitEditor" into tS
+go invisible stack (tD & "/BitEditor.livecode")
+set the defaultStack to tS
+set the randomSeed to 7
+repeat for each item m in "wizard_pool,amazing_couple,Leaned"
+  dispatch "Ed.OpenMap" to stack tS with (tD & "/maps/" & m & ".cellmap")
+  put empty into tBad
+  put 0 into tN
+  repeat with i = 1 to 14
+    put item (i mod 4 + 1) of "1bit,Cells,Heights,Slope" into tTab
+    dispatch "Ed.LeftTab" to stack tS with item (i mod 2 + 1) of "Glyphs,Properties"
+    dispatch "Ed.MapTab" to stack tS with tTab
+    dispatch "Ed.SelectCode" to stack tS with random(90) + 32
+    dispatch "Ed.SelectTag" to stack tS with item random(6) of "35,46,126,32,43,61"
+    dispatch "Ed.HTool" to stack tS with item random(2) of "floor,ceiling"
+    if tTab is "Heights" then dispatch "Ed.HSwatch" to stack tS with "hs_" & item random(4) of "grey,red,green,blue" & "_" & random(25) * 10
+    if tTab is "Slope" then dispatch "Ed.SMode" to stack tS with "cell"
+    put empty into tLines
+    repeat with k = 1 to 3
+      put random(13) & comma & random(13) & space after tLines
+    end repeat
+    if i mod 7 is 0 then
+      dispatch "Ed.SetBit" to stack tS with random(16), random(16)
+    else
+      dispatch "Ed.TestStroke" to stack tS with "map", tLines
+    end if
+    if i mod 5 is 0 then dispatch "Ed.Undo" to stack tS
+    if i mod 10 is 0 then dispatch "Ed.Redo" to stack tS
+    put empty into tA
+    put empty into tG
+    repeat for each word tClass in "floor wall pit water ceiling green sky relief"
+      get value("Ed.TestSegs(" & quote & tClass & quote & ",false)", stack tS)
+      sort lines of it
+      put it into tA[tClass]
+      get the points of graphic ("v_" & tClass) of stack tS
+      put the number of lines of it into tG[tClass]
+    end repeat
+    dispatch "Ed.Build3D" to stack tS
+    dispatch "Ed.Draw3D" to stack tS
+    repeat for each word tClass in "floor wall pit water ceiling green sky relief"
+      get value("Ed.TestSegs(" & quote & tClass & quote & ",false)", stack tS)
+      sort lines of it
+      add the number of lines of it to tN
+      if it is not tA[tClass] then put space & i & ":" & tTab & ":" & tClass after tBad
+      if the number of lines of the points of graphic ("v_" & tClass) of stack tS is not tG[tClass] then put space & i & ":drawn:" & tClass after tBad
+    end repeat
+  end repeat
+  if tBad is empty and tN > 0 then
+    put "PASS" && m & ": the pieces hold what a new build holds," && tN && "lines compared" & cr after tLog
+  else
+    put "FAIL" && m & tBad & cr after tLog
+  end if
+end repeat
+return tLog
