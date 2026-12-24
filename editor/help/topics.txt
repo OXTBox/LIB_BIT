@@ -1,0 +1,364 @@
+BitEditor's help pages. How this file is written: LIB_HELP/livecode/lib_help.livecodescript (top of the file).
+Every menu word of BitEditor has a page (tests/lc_help_test.txt checks it).
+
+= Welcome
+words: start, begin, first steps, how
+see: The Drawing Board; Painting the Map; The 3D View; Keys and Mouse
+BitEditor makes levels out of small drawings. You draw a glyph (16 by 16 squares), paint it into a map, give the cells heights, and see it as a 3D level at the right.
+
+A first try:
+- Pick a glyph in the list at the lower left. It shows on the drawing board over the list.
+- Click and drag on the map in the middle: every cell you cross wears that glyph.
+- Click the tab [[Heights]] over the map, pick a grey, and paint: those cells rise.
+- Hold the right mouse button in the 3D view and drag: you walk round what you made.
+- Ctrl+Z takes back the last stroke.
+
+A level can have several maps. They are kept together in a [[Open Pack|pack]].
+
+= Open Pack
+words: cellpack, pack, level, rooms, floors, doors, several maps, two_rooms
+menu: File > Open Pack...
+see: Pack Window; New Pack; Doors; Check Map
+A pack is one level made of several maps: a cellar, the loft over it, a cave next door. The pack itself is a small text file, for example two_rooms.cellpack. It lies in the same folder as its maps and says:
+- which maps belong to the level, and in which one the player starts
+- where each map lies: beside another, or higher up (its base)
+- which [[Doors|doors]] lead from a cell of one map to a cell of another
+
+File > Open Pack... asks for such a file. The [[Pack Window]] then opens with the list of maps, and the map the player starts in is shown for painting.
+
+Try it: maps/two_rooms/two_rooms.cellpack, a cellar with a loft over it and a ladder between them.
+
+One map alone needs no pack: use [[Open Map]].
+
+= Pack Window
+words: list of maps, place, base, up, down, start, add, remove
+menu: File > Pack Window
+see: Open Pack; Doors; Check Map
+A small window that floats over BitEditor and lists the maps of the open [[Open Pack|pack]].
+- Double-click a map to paint it. If the one you are on has changes, it asks first whether to save them.
+- Up and Down change the order.
+- Place... says where the map lies: a place word, its base (how high), and the column,row where its first cell sits. Maps with the same place word share one space and are walked together.
+- Add... takes a map from the pack's own folder. Remove takes one off the list; its file stays.
+- Start makes it the map the player begins in.
+- Save Pack writes the pack's file. Nothing about the pack is kept until you do.
+
+= New Pack
+words: cellpack, make a pack
+menu: File > New Pack...
+see: Open Pack; Pack Window
+Makes a [[Open Pack|pack]] with the map you have open as its first one. The map must be saved first, because the pack is written into the same folder.
+
+It asks for a name. "castle" becomes castle.cellpack.
+
+= Doors
+words: door, ladder, stairs, lift, teleport, hole, link
+see: Open Pack; Pack Window
+A door leads from one cell of a map to a cell of another map of the same [[Open Pack|pack]] (or of the same map).
+
+Click the cell on the map, then press Door to... in the [[Pack Window]]. It asks for one line: from, type, to, and a note. For example:
+cellar:2,2 ladder loft:2,2 the ladder in the corner
+
+The numbers are column,row. The type is any word the game knows: door, ladder, stairs, lift, teleport, hole.
+
+A door goes one way. For the way back, make a second one.
+
+= Check Map
+words: E12, checker, problems, trap, unreachable
+menu: File > Check Map (E12)
+see: Slopes; Doors
+Looks for trouble in the map, or in the whole [[Open Pack|pack]], and lists it in the [[Pack Window]]: slopes that trap the player, steps that are too high, holes with nothing under them, doors that lead nowhere, places nobody can reach.
+
+Click a line of the list: that cell is framed on the map.
+
+It only warns. Nothing is changed.
+
+= Open Map
+words: cellmap, load
+menu: File > Open Map...
+see: Save Map; Open Pack
+Opens one map, a .cellmap file. BitEditor's own are in the folder maps.
+
+Save your changes first: opening another map lets go of the one you are on without asking. Undo starts again as well.
+
+= New Map
+words: empty, columns, rows
+menu: File > New Map...
+see: Map Size; Save Map
+Starts an empty map called untitled. It asks for columns and rows, for example 13,13.
+
+Save the one you are on first: it does not ask.
+
+= Save Map
+words: cellmap, write, keep
+menu: File > Save Map
+menu: File > Save Map As...
+see: Open Map; Save Font
+Save Map writes the map over its own file. Save Map As... asks for a new name and goes on with that one.
+
+A map keeps its cells, heights, properties and settings. It does not keep the drawings of the glyphs: those are in the font, see [[Save Font]].
+
+= Save Font
+words: glyphs, letters, font.txt
+menu: File > Save Font
+see: The Drawing Board; Export Font
+Writes all 256 glyphs to the font's own file in the folder fonts. A font can be used by many maps, so a changed glyph changes in all of them.
+
+= Export Font
+words: json, bitfontmaker2, ttf, truetype, font
+menu: File > Export Font As JSON...
+see: Save Font
+Writes the font as a .json file for the web page BitFontMaker2. Paste the file's text there and that page can make a real font (.ttf) of it.
+
+= Export Tags
+words: text, properties, tags
+menu: File > Export Tags As Text
+see: Properties
+Writes one character a cell, its [[Properties|property]], as a plain text file beside BitEditor's maps: name_tags.txt.
+
+= Undo
+words: redo, back, mistake, ctrl z, ctrl y
+menu: Edit > Undo (Ctrl+Z)
+menu: Edit > Redo (Ctrl+Y)
+see: Export Change History; Keys and Mouse
+One press of the mouse is one undo, however long the stroke was. One menu command is one undo as well.
+- Ctrl+Z takes it back.
+- Ctrl+Y (or Ctrl+Shift+Z) brings it back again.
+
+The list of changes starts again when you open a map.
+
+= Export Change History
+words: history, record, replay
+menu: Edit > Export Change History
+see: Undo
+Writes every change since the map was opened to a text file, one line each with its time: name_history.txt in the folder maps.
+
+= The Drawing Board
+words: glyph, draw, pixel, bit, square, 16
+see: Mirrors; Bit Menu; Save Font; The Lists
+The 16 by 16 squares at the upper left. Press on a square to light it or put it out, and drag to go on with the same.
+
+You draw the glyph that is chosen in the list below. Every cell of the map that wears it changes with it.
+
+Drawings are kept with File > [[Save Font]], not with the map.
+
+= Mirrors
+words: mirror, symmetry, halves
+menu: Bit > Mirror H While Drawing
+menu: Bit > Mirror V While Drawing
+menu: Bit > Mirror H Now (left onto right)
+menu: Bit > Mirror V Now (top onto bottom)
+see: The Drawing Board; Bit Menu
+Mirror H While Drawing draws every square again on the other side, left and right. Mirror V does it top and bottom. Both can be on. A line on the board shows which.
+
+The two Now commands copy one half onto the other, once.
+
+= Bit Menu
+words: flip, rotate, turn, shift, move, invert, clear, fill
+menu: Bit > Flip Horizontal
+menu: Bit > Flip Vertical
+menu: Bit > Rotate 90 cw
+menu: Bit > Rotate 90 ccw
+menu: Bit > Shift Left
+menu: Bit > Shift Right
+menu: Bit > Shift Up
+menu: Bit > Shift Down
+menu: Bit > Invert
+menu: Bit > Clear
+menu: Bit > Fill
+see: The Drawing Board; Mirrors; Undo
+Changes the whole glyph on the drawing board at once: flip it, turn it (cw is clockwise), move it by one square, swap lit and dark, clear it or fill it.
+
+= The Lists
+words: glyphs, properties, filter, find, search, list
+see: The Drawing Board; Properties; Painting the Map
+Two tabs at the lower left. The one you see is what a click on the map paints.
+- Glyphs: the 256 drawings, with their number, the character they stand for, and a picture.
+- Properties: what a cell is, for example wall, water or door. See [[Properties]].
+
+Filter shows only the lines that have what you type: a number (65), a letter, or a word (wall). Empty it to see them all again.
+
+= Painting the Map
+words: paint, brush, click, drag, pick up, cell, 1bit, cells
+see: The Lists; Heights; Slopes; Keys and Mouse
+The map in the middle has four tabs:
+- 1bit: the cells as drawings, light on dark
+- Cells: the same in the colours of their properties
+- [[Heights]]: how high the floor and the ceiling are
+- [[Slopes|Slope]]: ramps
+
+The line over the map says what a click paints now, and the line under it what the mouse is over.
+
+Press and drag to paint. The right button (or Alt and a click) picks up what a cell has, so you can paint it elsewhere.
+
+You can paint in the [[The 3D View|3D view]] as well, with the left button.
+
+= Properties
+words: tag, wall, water, pit, solid, effect, colour
+menu: Tiles > Property Sets Height
+menu: Tiles > Property Only (heights untouched)
+menu: Tiles > Property Colour...
+see: The Lists; Painted Height; Export Tags
+A property says what a cell is to a game: solid or not, how high it usually is, and what it does to whoever stands on it. Choose one on the Properties tab and paint it.
+- Property Sets Height: painting a property gives the cell its usual height too.
+- Property Only: the heights stay as they are.
+- Property Colour...: another colour for the chosen property, kept in this map.
+
+= Auto Walls
+words: wall, line pieces, join
+menu: Tiles > Auto Walls
+see: Properties; Undo
+Swaps every plain # wall for the line piece that joins its neighbours, so walls look like one drawn line. One undo takes it all back.
+
+= Heights
+words: floor, ceiling, pit, tower, hu, red, green, blue, grey, from floor, from ceiling, blocks, extrude, top
+see: Slopes; Painted Height; Extrude; Painting the Map
+On the Heights tab a click gives a cell the chosen number. Heights are counted in hu: 100 is the height of a full hallway, 1 is plain floor, 0 is no floor at all.
+- Grey: how high the floor is. With Ceiling pressed, how high the ceiling is.
+- Red: how deep the floor is dug out, a pit.
+- Green: a block over the hallway. Its top is 255 and the number you pick.
+- Blue: a block higher still. Its top is 510 and the number.
+- From Floor fills the cell solid under its block, a pillar. From Ceiling lets the block hang from the top of the map.
+- top: where that is. Click it to change it.
+- Blocks shows squares instead of the glyphs, which is easier to read.
+
+The right button picks up a cell's height.
+
+= Slopes
+words: slope, ramp, hill, stairs, uphill, join, flatten, steep, compass
+see: Heights; Check Map
+On the Slope tab you make floors that rise.
+- Ramp: drag a box on the map and it becomes one smooth slope.
+- Join: the ramp goes from the floor before the box to the floor after it. Off, it rises by the grey you picked.
+- One Cell: lifts one edge or corner of a cell.
+- Flatten: makes cells flat again.
+
+The compass says which way is uphill. Auto takes the way you drag.
+
+An arrow in a cell points uphill. A red one is too steep to walk up.
+
+= Painted Height
+words: height, step, block, full wall
+menu: Mesh > Height: Property Default
+menu: Mesh > Height: Floor (1)
+menu: Mesh > Height: Step (11)
+menu: Mesh > Height: Block (33)
+menu: Mesh > Height: Full Wall (100)
+see: Properties; Heights
+How high a cell becomes when you paint a [[Properties|property]] and Tiles > Property Sets Height is on. Property Default takes the property's own height, the others always the one they name.
+
+To paint a height alone, use the [[Heights]] tab.
+
+= Extrude
+words: glyph shape, whole cell, solid letters, 3d letters
+menu: Mesh > Extrude: Whole Cell
+menu: Mesh > Extrude: Glyph Shape
+see: Heights; The 3D View
+What rises when a cell is high.
+- Whole Cell: the cell is a block.
+- Glyph Shape: only the lit squares of its drawing rise, so a letter stands up as a letter.
+
+Kept with the map. The Extrude Glyphs button on the Heights tab is the same switch.
+
+= Map Size
+words: columns, rows, cell size, wall height, resize, grid, units
+menu: Grid > Size (columns, rows)...
+menu: Grid > Cell Size (engine units)...
+menu: Grid > Wall Height (engine units)...
+see: Choose a Font; New Map
+- Size: more or fewer columns and rows. What fits stays.
+- Cell Size: how wide a cell is in the game.
+- Wall Height: how high 100 hu are in the game.
+
+= Choose a Font
+words: font, aquarius, glyph set
+menu: Grid > Font...
+see: Save Font; The Drawing Board
+Which set of 256 drawings this map uses. Type the name of a file in the folder fonts, without .font.txt: Aquarius, Base_001 or 24_Seniors_Sigils.
+
+Save the font you were drawing in first.
+
+= The 3D View
+words: camera, turn, zoom, look, preview, top view
+menu: Scene > Reset View
+menu: Scene > Top View (as the 2D map)
+menu: Scene > From The South
+menu: Scene > From The East
+menu: Scene > Zoom In
+menu: Scene > Zoom Out
+see: What the 3D View Shows; Lean Style; Keys and Mouse
+The level as a game would draw it, in lines.
+- Hold the right button and drag: turn.
+- With the right button held: W A S D move, R and F go up and down, Shift and drag zooms.
+- The wheel zooms.
+- The left button paints, with the same brush as on the map.
+
+Lost? Scene > Reset View.
+
+= What the 3D View Shows
+words: hiding, hidden lines, relief, floor, wall, pit, water, ceiling, sky
+menu: Scene > Glyph Relief On / Off
+menu: Scene > Hiding: Off
+menu: Scene > Hiding: Hidden Lines
+menu: Scene > Show: Floor
+menu: Scene > Show: Wall
+menu: Scene > Show: Pit
+menu: Scene > Show: Water
+menu: Scene > Show: Ceiling
+menu: Scene > Show: Green
+menu: Scene > Show: Sky
+menu: Scene > Show: Relief
+menu: Scene > Show: All
+see: The 3D View; Lean Style
+- Glyph Relief: the drawings lie on the floor as low lines.
+- Hiding: Hidden Lines leaves out what is behind a wall. It is worked out when the view stops moving, and takes a moment.
+- Show: switches one kind of line on or off. Show: All brings them back.
+
+This changes only what you see here, not the map.
+
+= Lean Style
+words: outline, clean, water marks, fewer lines
+menu: Scene > Lean Style (outlines only)
+menu: Scene > Lean: Water Marks Off
+see: The 3D View; What the 3D View Shows
+Only the outline is drawn: no grid on the floor, no lines between blocks that stand side by side. Games draw it faster, and it looks cleaner.
+
+It is kept with the map, so a game can draw it the same way. Water Marks Off leaves out the crosses on water.
+
+= The Ghost
+words: preview, cursor, see through
+menu: View > Ghost: 100%
+menu: View > Ghost: 70%
+menu: View > Ghost: 40%
+menu: View > Ghost: Off
+see: Painting the Map
+The yellow drawing under the mouse on the map: what a click would paint there. Choose how strongly it shows, or switch it off.
+
+= Keys and Mouse
+words: shortcut, keyboard, wheel, ctrl, alt
+see: Painting the Map; The 3D View; Undo
+- Ctrl+Z: undo. Ctrl+Y or Ctrl+Shift+Z: redo.
+- Left button: draw or paint. Drag to go on.
+- Right button on the map, or Alt and a click: pick up what is there.
+- Right button held in the 3D view: turn the camera. With it W A S D, R and F move, Shift zooms.
+- Wheel over the 3D view: zoom. Over a list: scroll.
+
+= AI Port
+words: ai, mcp, port, claude, drive, connect
+menu: Help > AI port
+menu: Help > Copy how to connect
+see: Undo; Keys and Mouse
+Lets an AI on this computer use BitEditor: draw, paint, open maps and look at the window, while you watch. You can go on working at the same time, and what it paints you can undo like your own strokes.
+
+It is off until you turn it on with Help > AI port, and off again when BitEditor closes. Copy how to connect puts what the AI needs to know on the clipboard: paste it to your AI.
+
+A program that uses the port can run any script, with the same rights as you: read, change and delete files. It answers this computer only, and only with the password in its file, new each time.
+
+It works in OXT-Beyond and other xTalk programs. The Python window can not open a port yet.
+
+= Help
+words: index, wiki, find
+menu: Help > Help Index
+menu: Help > What Is a Pack?
+menu: Help > Keys and Mouse
+see: Welcome
+At the left every page, A to Z. Type a word over the list to find the pages that have it. Coloured words are links, and Back returns to the page before.

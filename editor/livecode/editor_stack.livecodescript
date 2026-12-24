@@ -52,7 +52,7 @@ local sHTool, sHLayer, sHValue, sHBlocks, sCache, sHFrom
 local sSlopePart, sSlopeStamp, sSMode, sSDir, sSValue, sSJoin, sRampFrom, sRampId
 local sHide, sShow, sVis, sVisAt
 local sPack, sPackPath, sPackSel, sPackOpen, sPackDirty, sLastCell, sCheck
-local sOpening, sPixRow
+local sOpening, sPixRow, sPortMine
 local sTile, sTilePts, sTilePtsAt, sDirtyCells, sDirtyAll, sHeavyMs     -- the 3D preview in pieces: Ed.Update3D
 local sSegs, sSegCount, sYaw, sPitch, sDist, sRelief3D, sDrag
 local sMirrorH, sMirrorV
@@ -65,6 +65,7 @@ constant kLit = "225,225,230"
 constant kDark = "24,24,28"
 constant kMapW = 480
 constant kMapH = 430
+constant kPort = 8774                         -- LIB_PORTS/ports.tsv (Help > AI port)
 constant kTile = 6                            -- cells a side of a piece of the 3D preview
 -- class, colour of the 3D lines (the same as E13 Walk The Map)
 constant kColours = "floor 40,110,130|wall 127,168,255|pit 255,80,64|water 64,224,255|ceiling 144,152,168|green 80,224,112|sky 184,216,255|relief 255,255,255"
@@ -166,6 +167,15 @@ on Ed.MenuInk
       set the backgroundColor of button i of card 1 of me to tFace
    end repeat
 end Ed.MenuInk
+
+-- closing BitEditor frees it (LIB_ALPHA 12b), with its floating windows and the port it opened
+on closeStackRequest
+   Ed.PortStop
+   if there is a stack "BitEditorPack" then delete stack "BitEditorPack"
+   if there is a stack "Help BitEditor" then delete stack "Help BitEditor"
+   set the destroyStack of me to true
+   pass closeStackRequest
+end closeStackRequest
 
 on Ed.UseLib pPath
    if there is a file pPath then start using stack pPath
@@ -2214,9 +2224,8 @@ on Ed.PackPanel
    local tS, tB, tF, tPanel, tText, tY, x, tName, tW, tWas
    put "BitEditorPack" into tS
    if there is a stack tS then
-      try
-         palette stack tS
-      end try
+      set the visible of stack tS to true
+      if the mode of stack tS is not 4 then palette stack tS
       Ed.PackFill
       exit Ed.PackPanel
    end if
@@ -2294,9 +2303,8 @@ on Ed.PackPanel
    reset the templateField
    reset the templateButton
    set the defaultStack to tWas
-   try
-      palette stack tS
-   end try
+   set the visible of stack tS to true                   -- made invisible it would stay so: a palette does not show it
+   palette stack tS
    Ed.PackFill
 end Ed.PackPanel
 
@@ -3331,6 +3339,9 @@ on menuPick pItem
       case "View"
          Ed.ViewMenu pItem
          break
+      case "Help"
+         Ed.HelpMenu pItem
+         break
       default
          pass menuPick
    end switch
@@ -3529,6 +3540,180 @@ on Ed.ViewMenu pItem
    Ed.Status "ghost" && tPct & "%"
 end Ed.ViewMenu
 
+-------------------------------------------------------------------- Help (LIB_HELP: an index and pages, help/topics.txt)
+
+on Ed.HelpMenu pItem
+   switch pItem
+      case "Help Index"
+         Ed.Help
+         break
+      case "What Is a Pack?"
+         Ed.Help "Open Pack"
+         break
+      case "Keys and Mouse"
+         Ed.Help "Keys and Mouse"
+         break
+      case "AI port"
+         Ed.PortMenu
+         break
+      case "Copy how to connect"
+         set the clipboardData["text"] to Ed.PortHowTo()
+         Ed.Status "copied: paste it to your AI"
+         break
+   end switch
+end Ed.HelpMenu
+
+-- the help window at page pTitle (empty: the first)
+on Ed.Help pTitle
+   local tLib
+   if "lib_help" is not among the lines of the stacksInUse then
+      put Ed.Projects() & "/LIB_HELP/livecode/lib_help.livecodescript" into tLib
+      if there is not a file tLib then
+         Ed.Status "Help needs the folder LIB_HELP beside LIB_BIT. The pages are plain text too:" && sDir & "/help/topics.txt"
+         exit Ed.Help
+      end if
+      start using stack tLib
+   end if
+   Help.Open "BitEditor", sDir & "/help/topics.txt", pTitle
+   if the result is not empty then Ed.Status the result
+end Ed.Help
+
+-- the folder our LIB_ folders are in
+function Ed.Projects
+   local tPath
+   set the itemDel to "/"
+   put item 1 to -3 of sDir into tPath
+   set the itemDel to comma
+   return tPath
+end Ed.Projects
+
+-------------------------------------------------------------------- the AI port (LIB_MCP): off until the user turns it on
+-- (as in the Energy Editor, LIB_EMITTERS/energy_editor.livecodescript)
+
+function Ed.PortOn
+   local tErr
+   try
+      return DevServer.Running()
+   catch tErr
+      return false                            -- LIB_MCP is not loaded
+   end try
+end Ed.PortOn
+
+-- the number it listens on: ours, or that of whoever opened this editor with a port
+function Ed.Port
+   local tPort, tErr
+   try
+      put DevServer.Port() into tPort
+   catch tErr
+   end try
+   if tPort is empty then return kPort
+   return tPort
+end Ed.Port
+
+on Ed.PortMenu
+   if Ed.PortOn() then
+      Ed.PortSwitch false
+      exit Ed.PortMenu
+   end if
+   answer "Turn the AI port on?" & return & return & \
+         "An AI on this computer can then use BitEditor while you watch: draw, paint, open maps, look at the window." & return & return & \
+         "A program that uses the port can run any script, with the same rights as you: read, change and delete files. It answers this computer only, and only with the password in its file in C:\LIB_MCP (new each time). Turn it off when you are done." & return & return & \
+         "Windows may ask about network access, sometimes behind other windows." with "Cancel" or "Turn on"
+   if it is "Turn on" then Ed.PortSwitch true
+end Ed.PortMenu
+
+on Ed.PortSwitch pOn
+   local tLib, tSaid, tErr
+   if pOn then
+      if Ed.PortOn() then
+         Ed.Status "The AI port is already on, number" && Ed.Port() & "."
+         exit Ed.PortSwitch
+      end if
+      try
+         if "LIB_MCP" is not among the lines of the stacksInUse then
+            put Ed.Projects() & "/LIB_MCP/livecode/lib_mcp.livecodescript" into tLib
+            if there is not a file tLib then
+               Ed.Status "The AI port needs the folder LIB_MCP beside LIB_BIT: https://github.com/OXTBox/LIB_MCP"
+               exit Ed.PortSwitch
+            end if
+            start using stack tLib
+         end if
+         DevServer.Start kPort, "BitEditor"
+         put the result into tSaid
+      catch tErr
+         put "The AI port could not start:" && line 1 of tErr into tSaid
+      end try
+      set the defaultStack to "BitEditor"
+      put Ed.PortOn() into sPortMine
+      if sPortMine then
+         put "AI port ON, number" && kPort & ". Help > Copy how to connect: paste that to your AI. Windows may ask about network access, sometimes behind other windows." into tSaid
+      end if
+      if tSaid contains "Python runtime" then put "The Python window can not open the AI port yet: open BitEditor in OXT-Beyond for it." into tSaid
+      Ed.Status tSaid
+   else if not Ed.PortOn() then
+      Ed.Status "The AI port is off."
+   else if sPortMine is true then
+      Ed.PortStop
+      Ed.Status "AI port off."
+   else
+      Ed.Status "The AI port (" & Ed.Port() & ") was opened by the program that started this editor: turn it off there."
+   end if
+   Ed.PortMark
+end Ed.PortSwitch
+
+-- only the port this editor opened: another program's stays
+on Ed.PortStop
+   local tErr
+   if sPortMine is not true then exit Ed.PortStop
+   try
+      DevServer.Stop
+   catch tErr
+   end try
+   put false into sPortMine
+end Ed.PortStop
+
+on Ed.PortMark
+   local tItems
+   if there is not a button "Help" of card 1 of stack "BitEditor" then exit Ed.PortMark
+   put "Help Index" & return & "What Is a Pack?" & return & "Keys and Mouse" & return & "-" & return into tItems
+   if Ed.PortOn() then
+      put "!cAI port" & return & "Copy how to connect" after tItems
+   else
+      put "AI port" after tItems
+   end if
+   set the text of button "Help" of card 1 of stack "BitEditor" to tItems
+end Ed.PortMark
+
+function Ed.PortHowTo
+   local tFolder
+   put sDir & "/help" into tFolder
+   if the platform is "Win32" then replace "/" with "\" in tFolder
+   return "BitEditor is running on this computer and listens on http://127.0.0.1:" & Ed.Port() & return & \
+         "Every request needs the header X-Token: line 1 of C:\LIB_MCP\devtoken_" & Ed.Port() & ".txt" & return & \
+         "POST /run: the body is xTalk lines, run inside BitEditor. Example:  Ed.SelectCode 35  and on the next line  Ed.PaintAt 5,3" & return & \
+         "POST /eval: the body is one expression, the answer its value. Example:  Ed.State()" & return & \
+         "GET /snap: a picture of the window, written to C:\LIB_MCP\snap.png" & return & \
+         "The calls, one a line with their meaning:" && tFolder & "\ai_words.txt" & return & \
+         "What everything in the window is for:" && tFolder & "\topics.txt"
+end Ed.PortHowTo
+
+-- /run and /eval work inside BitEditor (lib_mcp's own handlers would only reach the libraries)
+on DevServer.Exec pCode
+   local tErr
+   set the defaultStack to "BitEditor"
+   try
+      do pCode
+      return the result
+   catch tErr
+      return "ERROR:" & return & tErr
+   end try
+end DevServer.Exec
+
+function DevServer.Eval pCode
+   set the defaultStack to "BitEditor"
+   return value(pCode)
+end DevServer.Eval
+
 -------------------------------------------------------------------- helpers
 
 on Ed.Status pText
@@ -3627,6 +3812,11 @@ end Ed.TestSegs
 function Ed.TestEye
    return Ed.Eye()
 end Ed.TestEye
+
+-- a whole layer as the map file writes it (Help > AI port: help/ai_words.txt)
+function Ed.Layer pWhich
+   return CellMap.LayerText(sMap, pWhich)
+end Ed.Layer
 
 function Ed.TestCell pWhich, pC, pR
    return sMap[pWhich][pR][pC]

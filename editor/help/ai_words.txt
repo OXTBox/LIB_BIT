@@ -1,0 +1,22 @@
+# BitEditor by script (Help > AI port): the calls, one a line: call <tab> what it does. col and row count from 1.
+# Everything painted here can be undone by the person at the window (Ctrl+Z). Look with GET /snap. Ask before Ed.SaveMap: it writes over the file.
+Ed.State()	one line: map, size, tab, glyph, property, tool, number of 3D lines, unsaved changes, history
+Ed.OpenMap path	open a .cellmap (unsaved changes of the open one are lost: ask first)
+Ed.SaveMap [path]	write the map, over its own file or to a path
+Ed.OpenPack path	open a .cellpack: several maps that are one level
+Ed.LeftTab "Glyphs" or "Properties"	what a map click paints
+Ed.MapTab "1bit", "Cells", "Heights" or "Slope"	the view of the map
+Ed.SelectCode n	choose glyph n (0-255); 65 is the letter A
+Ed.SelectTag n	choose property n
+Ed.PaintAt col, row	paint one cell with what is chosen, one undo
+Ed.TestStroke "map", "c,r c,r c,r"	one brush stroke through these cells, one undo
+Ed.SetBit row, col, 1	one square of the drawing board (1 lit, 0 dark; empty flips it)
+Ed.HSwatch "hs_grey_100"	Heights tab: the value to paint; hs_red_ (pit), hs_green_, hs_blue_ (blocks) too
+Ed.HTool "floor" or "ceiling"	which height the greys paint
+Ed.TestCell("floor", col, row)	a cell's value; also design (the glyph), tags, ceiling, red, green, blue
+Ed.Layer("floor")	a whole layer as text, one line a row; the names as in Ed.TestCell
+Ed.Undo	take back the last stroke
+Ed.Redo	bring it back
+Ed.SceneMenu "Top View (as the 2D map)"	any word of the Scene menu; Ed.MeshMenu, Ed.TilesMenu, Ed.GridMenu, Ed.GlyphDo (Bit menu) likewise
+Ed.Help "Open Pack"	show a help page to the person
+Ed.Status "words"	say something in the line at the bottom

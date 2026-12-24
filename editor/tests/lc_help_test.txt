@@ -1,0 +1,48 @@
+-- the Help menu (24 Dec 2026): every menu word has a page, no link leads nowhere, the window finds, links and goes back.
+-- Expected: every line PASS (the mouse and the look are for a real window)
+local tD, tS, tH, tFile, tMenu, tItem, tMissing, tN, i, tHow
+put "/home/igame3d/projects/LIB_BIT/editor" into tD
+put "BitEditor" into tS
+put "Help BitEditor" into tH
+put tD & "/help/topics.txt" into tFile
+go invisible stack (tD & "/BitEditor.livecode")
+dispatch "Ed.Help" to stack tS with "Open Pack"
+put ck("the window is there and shown", there is a stack tH and the visible of stack tH and the mode of stack tH is 4, true) & return after tLog
+put ck("it shows the page asked for", line 1 of field "HelpPage" of stack tH, "Open Pack") & return after tLog
+put ck("nothing wrong with the pages", Help.Problems(tFile), empty) & return after tLog
+repeat with i = 1 to the number of buttons of card 1 of stack tS
+  if the style of button i of card 1 of stack tS is not "menu" then next repeat
+  put the short name of button i of card 1 of stack tS into tMenu
+  repeat for each line tItem in the text of button i of card 1 of stack tS
+    replace "!c" with empty in tItem
+    replace "!n" with empty in tItem
+    if tItem is "-" or tItem is empty then next repeat
+    add 1 to tN
+    if Help.ForMenu(tFile, tMenu && ">" && tItem) is empty then put tMenu && ">" && tItem & "; " after tMissing
+  end repeat
+end repeat
+put ck("every menu word has a page (" & tN & ")", tMissing, empty) & return after tLog
+put "cellpack" into field "HelpFind" of stack tH
+Help.Fill "BitEditor"
+put ck("Find: a search word leads to the page", "Open Pack" is among the lines of field "HelpIndex" of stack tH, true) & return after tLog
+put "zzzz" into field "HelpFind" of stack tH
+Help.Fill "BitEditor"
+put ck("Find: no such word says so", field "HelpIndex" of stack tH, "(no page has that word)") & return after tLog
+put empty into field "HelpFind" of stack tH
+Help.Fill "BitEditor"
+put ck("Find emptied: every page again", the number of lines of field "HelpIndex" of stack tH, the number of lines of Help.Titles("BitEditor")) & return after tLog
+put ck("the page is marked in the index", the hilitedText of field "HelpIndex" of stack tH, "Open Pack") & return after tLog
+send "linkClicked " & quote & "Doors" & quote to stack tH
+put ck("a link", Help.Now("BitEditor"), "Doors") & return after tLog
+Help.Back "BitEditor"
+put ck("Back", Help.Now("BitEditor"), "Open Pack") & return after tLog
+put ck("links are links", the linkText of word 4 of line 11 of field "HelpPage" of stack tH is not empty or the htmlText of field "HelpPage" of stack tH contains "<a href=", true) & return after tLog
+put ck("the port is off", value("Ed.PortOn()", stack tS), false) & return after tLog
+put value("Ed.PortHowTo()", stack tS) into tHow
+put ck("how to connect names its own number", tHow contains ":8774" and tHow contains "ai_words.txt", true) & return after tLog
+put ck("the map's floor as text", the number of lines of value("Ed.Layer(" & quote & "floor" & quote & ")", stack tS) >= 18, true) & return after tLog
+dispatch "Ed.OpenPack" to stack tS with tD & "/maps/two_rooms/two_rooms.cellpack"
+put ck("the pack window is shown", the visible of stack "BitEditorPack" and the mode of stack "BitEditorPack" is 4, true) & return after tLog
+dispatch "closeStackRequest" to stack tS
+put ck("closing BitEditor closes its windows", there is a stack tH or there is a stack "BitEditorPack", false) & return after tLog
+return tLog
