@@ -52,6 +52,7 @@ local sHTool, sHLayer, sHValue, sHBlocks, sCache, sHFrom
 local sSlopePart, sSlopeStamp, sSMode, sSDir, sSValue, sSJoin, sRampFrom, sRampId
 local sHide, sShow, sVis, sVisAt
 local sPack, sPackPath, sPackSel, sPackOpen, sPackDirty, sLastCell, sCheck
+local sOpening, sPixRow
 local sTile, sTilePts, sTilePtsAt, sDirtyCells, sDirtyAll, sHeavyMs     -- the 3D preview in pieces: Ed.Update3D
 local sSegs, sSegCount, sYaw, sPitch, sDist, sRelief3D, sDrag
 local sMirrorH, sMirrorV
@@ -71,8 +72,21 @@ constant kColours = "floor 40,110,130|wall 127,168,255|pit 255,80,64|water 64,22
 -------------------------------------------------------------------- start
 
 on openStack
+   put true into sOpening                    -- the window first, its 3D level a moment later (half the opening time)
    Ed.Init
+   put false into sOpening
+   send "Ed.Opened" to me in 5 milliseconds
 end openStack
+
+-- once round, so the window is drawn before the 3D level is built
+on Ed.Opened
+   send "Ed.First3D" to me in 40 milliseconds
+end Ed.Opened
+
+on Ed.First3D
+   Ed.Build3D
+   Ed.Draw3D
+end Ed.First3D
 
 on Ed.Init
    local tPath
@@ -256,18 +270,23 @@ end edPixel
 
 -- one glyph's own 16 x 16 picture (image "g_<code>", hidden): what the list shows in its text
 on Ed.GlyphImage pCode
-   local tData, tF, tB, tBits, tCh
+   local tData, tF, tB, tRow, tRows, i
    if there is not an image ("g_" & pCode) then exit Ed.GlyphImage
-   put edPixel(kLit) into tF
-   put edPixel(the effective backgroundColor of field "Glyphs") into tB
-   repeat for each line tBits in CellMap.Glyph(sFont, pCode)
-      repeat for each char tCh in tBits
-         if tCh is "1" then
-            put tF after tData
-         else
-            put tB after tData
-         end if
-      end repeat
+   put sFont[pCode] into tRows
+   if tRows is empty then put "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0" into tRows
+   repeat for each item tRow in tRows
+      if sPixRow[tRow] is empty then          -- a row's 16 pixels, worked out once: most rows come back often
+         put edPixel(kLit) into tF
+         put edPixel(the effective backgroundColor of field "Glyphs") into tB
+         repeat with i = 0 to 15
+            if (tRow bitAnd (2 ^ i)) is not 0 then
+               put tF after sPixRow[tRow]
+            else
+               put tB after sPixRow[tRow]
+            end if
+         end repeat
+      end if
+      put sPixRow[tRow] after tData
    end repeat
    set the imageData of image ("g_" & pCode) to tData
 end Ed.GlyphImage
@@ -1352,6 +1371,7 @@ end Ed.DrawMap
 -- after ANY change to the map or its font: the 2D picture and the 3D preview, at once
 on Ed.Changed
    Ed.DrawMap
+   if sOpening is true then exit Ed.Changed
    Ed.Build3D
    Ed.Draw3D
 end Ed.Changed
