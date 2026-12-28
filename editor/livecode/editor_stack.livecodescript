@@ -45,6 +45,7 @@
 ##         leaves no gaps. The slow redraws (glyph list, 3D) wait for a pause or the release.
 ######################################################################################
 
+local sOwn      -- the folder with maps/ and fonts/ to work in: sDir, or in an installed copy one in Documents (Ed.OwnFolder)
 local sDir, sMap, sMapPath, sTags, sFont, sFontPath
 local sCode, sTag, sLeft, sTab, sPropHeight, sExtrude
 local sDirtyMap, sDirtyFont, sBoardPaint, sPx, sGhostOn, sHover
@@ -79,6 +80,43 @@ on openStack
    send "Ed.Opened" to me in 5 milliseconds
 end openStack
 
+-- Installed by Vibecode3D-Setup (its shared folder has a game.txt), our own folder may not be written to, and an update would meet the
+-- user's changes there. So maps and fonts are worked on in Documents/Data/Grids/BitEditor; what is not there yet is copied there first.
+function Ed.OwnFolder
+   local tShared, tOwn, tErr
+   set the itemDel to "/"
+   put item 1 to -3 of sDir into tShared
+   set the itemDel to comma
+   if there is not a file (tShared & "/game.txt") then return sDir
+   try
+      if "LIB_DATA" is not among the lines of the stacksInUse then start using stack (tShared & "/LIB_DATA/livecode/lib_data.livecodescript")
+      put Data.Folder("Grids", "BitEditor") into tOwn
+   catch tErr
+   end try
+   if tOwn is empty then put specialFolderPath("documents") & "/Data/Grids/BitEditor" into tOwn
+   Ed.CopyMissing sDir & "/maps", tOwn & "/maps"
+   Ed.CopyMissing sDir & "/fonts", tOwn & "/fonts"
+   if there is a file (tOwn & "/maps/wizard_pool.cellmap") then return tOwn
+   return sDir
+end Ed.OwnFolder
+
+command Ed.CopyMissing pFrom, pTo
+   local tItem, tSoFar
+   set the itemDel to "/"
+   repeat for each item tItem in pTo
+      put tItem & "/" after tSoFar
+      if tItem is empty or tItem ends with ":" then next repeat
+      if there is not a folder tSoFar then create folder tSoFar
+   end repeat
+   set the itemDel to comma
+   repeat for each line tItem in files(pFrom)
+      if there is not a file (pTo & "/" & tItem) then put URL ("binfile:" & pFrom & "/" & tItem) into URL ("binfile:" & pTo & "/" & tItem)
+   end repeat
+   repeat for each line tItem in folders(pFrom)
+      if char 1 of tItem is not "." then Ed.CopyMissing pFrom & "/" & tItem, pTo & "/" & tItem
+   end repeat
+end Ed.CopyMissing
+
 -- once round, so the window is drawn before the 3D level is built
 on Ed.Opened
    send "Ed.First3D" to me in 40 milliseconds
@@ -99,6 +137,7 @@ on Ed.Init
       answer "BitEditor: keep this stack in LIB_BIT/editor (lib_cellmap not found next to it)."
       exit Ed.Init
    end if
+   put Ed.OwnFolder() into sOwn
    Ed.MenuInk
    Ed.UseLib sDir & "/livecode/lib_cellmap.livecodescript"
    set the itemDel to "/"
@@ -132,10 +171,10 @@ on Ed.Init
    put 35 into sTag
    Ed.ResetCamera
    put CellMap.TagsFromText(CellMap.ReadText(sDir & "/data/tags_default.txt")) into sTags
-   if there is a file (sDir & "/maps/wizard_pool.cellmap") then
-      Ed.OpenMap sDir & "/maps/wizard_pool.cellmap"
+   if there is a file (sOwn & "/maps/wizard_pool.cellmap") then
+      Ed.OpenMap sOwn & "/maps/wizard_pool.cellmap"
    else
-      Ed.OpenMap sDir & "/maps/amazing_couple.cellmap"
+      Ed.OpenMap sOwn & "/maps/amazing_couple.cellmap"
    end if
    Ed.FillProps
    Ed.LeftTab "Glyphs"
@@ -208,7 +247,7 @@ on Ed.OpenMap pPath
 end Ed.OpenMap
 
 on Ed.LoadFont pName
-   put sDir & "/fonts/" & pName & ".font.txt" into sFontPath
+   put sOwn & "/fonts/" & pName & ".font.txt" into sFontPath
    if there is a file sFontPath then
       put CellMap.FontFromText(CellMap.ReadText(sFontPath)) into sFont
    else
@@ -1100,7 +1139,7 @@ on Ed.EditMenu pItem
          Ed.Redo
          break
       case "Export Change History"
-         put sDir & "/maps/" & sMap["meta"]["name"] & "_history.txt" into tFile
+         put sOwn & "/maps/" & sMap["meta"]["name"] & "_history.txt" into tFile
          put textEncode(Ed.HistText(), "UTF-8") into URL ("binfile:" & tFile)
          Ed.Status "wrote" && Ed.ShortName(tFile) && "(" & sHistN && "changes)"
          break
@@ -3356,7 +3395,7 @@ on Ed.FileMenu pItem
          put CellMap.New(item 1 of it, item 2 of it, "untitled") into sMap
          put sFont["meta"]["name"] into sMap["meta"]["font"]
          CellMap.Upgrade sMap
-         put sDir & "/maps/untitled.cellmap" into sMapPath
+         put sOwn & "/maps/untitled.cellmap" into sMapPath
          Ed.HistClear
          put empty into sHover
          Ed.ResetCamera
@@ -3364,14 +3403,14 @@ on Ed.FileMenu pItem
          Ed.MakeGhost
          break
       case "Open Map..."
-         answer file "Open a cellmap" with (sDir & "/maps") with type "Cellmap|cellmap|"
+         answer file "Open a cellmap" with (sOwn & "/maps") with type "Cellmap|cellmap|"
          if it is not empty then Ed.OpenMap it
          break
       case "Save Map"
          Ed.SaveMap
          break
       case "Save Map As..."
-         ask file "Save the cellmap as" with (sDir & "/maps/" & sMap["meta"]["name"] & ".cellmap")
+         ask file "Save the cellmap as" with (sOwn & "/maps/" & sMap["meta"]["name"] & ".cellmap")
          if it is empty then exit Ed.FileMenu
          put it into tFile
          if not (tFile ends with ".cellmap") then put ".cellmap" after tFile
@@ -3389,7 +3428,7 @@ on Ed.FileMenu pItem
          Ed.ExportFont it
          break
       case "Open Pack..."
-         answer file "Open a map pack (.cellpack)" with (sDir & "/maps") with type "Map pack|cellpack|"
+         answer file "Open a map pack (.cellpack)" with (sOwn & "/maps") with type "Map pack|cellpack|"
          if it is not empty then Ed.OpenPack it
          break
       case "New Pack..."
@@ -3403,7 +3442,7 @@ on Ed.FileMenu pItem
          Ed.Check
          break
       case "Export Tags As Text"
-         put sDir & "/maps/" & sMap["meta"]["name"] & "_tags.txt" into tFile
+         put sOwn & "/maps/" & sMap["meta"]["name"] & "_tags.txt" into tFile
          put textEncode(CellMap.LayerText(sMap, "tags"), "UTF-8") into URL ("binfile:" & tFile)
          Ed.Status "wrote" && Ed.ShortName(tFile)
          break
