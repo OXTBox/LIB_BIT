@@ -139,7 +139,7 @@ loft:2,2	ladder	cellar:2,2	and down again
 A game's levels live in its own folder, one folder a level:
 `<game folder>/Maps/<level>/<level>.cellpack` (in the project:
 `LIB_GAMES/Vibecode3D_Games/<Game>/Maps/<level>/`). `Game.FindFile` finds the pack
-(`LIB_PUBLIC/install/LAYOUT.md` 5.1: the game's folder first, then Common, then the walk up);
+(`LIB_INSTALLER/LAYOUT.md` 5.1: the game's folder first, then Common, then the walk up);
 the pack finds its maps beside itself, so only ONE path is ever looked for.
 
 ```
